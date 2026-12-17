@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tela 无限画布</title>
+  <style>
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #080b14; }
+    #tela-frame { display: block; width: 100vw; height: 100vh; border: 0; background: #080b14; }
+    #canvas-boot {
+      position: fixed; inset: 0; display: grid; place-items: center; z-index: 99999;
+      color: #c8d2e8; background: radial-gradient(circle at 50% 40%, #17203a 0%, #080b14 68%);
+      font: 14px/1.7 system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+    }
+    #canvas-boot .box { width: min(560px, calc(100vw - 40px)); text-align: center; }
+    #canvas-boot .spin {
+      width: 34px; height: 34px; margin: 0 auto 14px; border-radius: 50%;
+      border: 3px solid rgba(139, 157, 255, .22); border-top-color: #8b9dff;
+      animation: tc-spin .8s linear infinite;
+    }
+    #canvas-boot .err { display: none; margin-top: 14px; padding: 12px 14px; border: 1px solid rgba(255,120,120,.35); border-radius: 10px; background: rgba(90,25,35,.35); color: #ffd7d7; text-align: left; white-space: pre-wrap; word-break: break-all; }
+    #canvas-boot button { margin-top: 14px; padding: 9px 18px; border: 0; border-radius: 10px; color: #fff; background: linear-gradient(135deg,#6678ff,#8a5cff); cursor: pointer; font-weight: 700; }
+    @keyframes tc-spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div id="canvas-boot">
+    <div class="box">
+      <div class="spin"></div>
+      <div id="boot-text">正在连接 Tela 本地接口…</div>
+      <div id="boot-error" class="err"></div>
+      <button id="boot-retry" type="button" style="display:none" onclick="location.reload()">重新加载画布</button>
+    </div>
+  </div>
+  <iframe id="tela-frame" src="/" title="Tela Studio"></iframe>
+  <script>
+    (() => {
+      const VERSION = '20261217j';
+      const frame = document.getElementById('tela-frame');
+      const boot = document.getElementById('canvas-boot');
+      const bootText = document.getElementById('boot-text');
+      const bootError = document.getElementById('boot-error');
+      const retry = document.getElementById('boot-retry');
+      let injectedAssets = false;
+      let injectedButton = false;
+      let autoOpened = false;
+      let startedAt = Date.now();
+
+      function showError(message) {
+        bootError.style.display = 'block';
+        bootError.textContent = String(message || '画布初始化失败');
+        retry.style.display = 'inline-block';
+        bootText.textContent = '画布脚本加载异常';
+      }
+
+      function addFallbackButton(doc, win) {
+        if (doc.getElementById('tc-fallback-entry')) return;
+        const btn = doc.createElement('button');
+        btn.id = 'tc-fallback-entry';
+        btn.type = 'button';
+        btn.textContent = '∞ 无限画布';
+        btn.style.cssText = [
+          'position:fixed', 'right:18px', 'bottom:18px', 'z-index:2147483646',
+          'padding:11px 18px', 'border-radius:999px', 'border:1px solid rgba(151,166,255,.55)',
+          'background:linear-gradient(135deg,#5b6cff,#8a5cff)', 'color:#fff',
+          'font:700 14px/1 system-ui,"Microsoft YaHei",sans-serif',
+          'box-shadow:0 12px 34px rgba(65,75,220,.42)', 'cursor:pointer'
+        ].join(';');
+        btn.addEventListener('click', () => {
+          if (typeof win.openTelaCanvas === 'function') win.openTelaCanvas();
+          else location.reload();
+        });
+        doc.body.appendChild(btn);
+      }
+
+      function injectAssets(win, doc) {
+        if (!injectedAssets) {
+          if (!doc.getElementById('tela-canvas-css')) {
+            const link = doc.createElement('link');
+            link.id = 'tela-canvas-css';
+            link.rel = 'stylesheet';
+            link.href = `/static/tela-canvas.css?v=${VERSION}`;
+            doc.head.appendChild(link);
+          }
+          if (!doc.getElementById('tela-canvas-js')) {
+            const script = doc.createElement('script');
+            script.id = 'tela-canvas-js';
+            script.src = `/static/tela-canvas.js?v=${VERSION}`;
+            script.async = false;
+            script.addEventListener('error', () => showError('tela-canvas.js 加载失败，请确认 Tela 仍在运行后刷新。'));
+            doc.body.appendChild(script);
+          }
+          injectedAssets = true;
+        }
+      }
+
+      function injectNavButton(win, doc) {
+        if (injectedButton) return;
+        const nav = doc.querySelector('.task-tabs');
+        if (nav && !doc.getElementById('tab-canvas')) {
+          const button = doc.createElement('button');
+          button.id = 'tab-canvas';
+          button.className = 'task-tab';
+          button.title = 'LibTV 风格无限画布';
+          button.textContent = '∞ 无限画布';
+          button.addEventListener('click', () => {
+            if (typeof win.openTelaCanvas === 'function') win.openTelaCanvas();
+          });
+          nav.appendChild(button);
+          injectedButton = true;
+        } else if (!nav && doc.body) {
+          addFallbackButton(doc, win);
+          injectedButton = true;
+        }
+      }
+
+      function tick() {
+        const win = frame.contentWindow;
+        const doc = frame.contentDocument;
+        if (!win || !doc || !doc.head || !doc.body) return;
+
+        if (!win.__tcErrorBound) {
+          win.__tcErrorBound = true;
+          win.addEventListener('error', event => {
+            const msg = event && event.message ? event.message : '未知脚本错误';
+            if (String(msg).includes('tela-canvas') || (event.filename || '').includes('tela-canvas.js')) {
+              showError(`${msg}\n${event.filename || ''}:${event.lineno || ''}`);
+            }
+          });
+        }
+
+        injectAssets(win, doc);
+        injectNavButton(win, doc);
+
+        if (typeof win.openTelaCanvas === 'function') {
+          if (!autoOpened) {
+            autoOpened = true;
+            boot.style.display = 'none';
+            setTimeout(() => {
+              try { win.openTelaCanvas(); }
+              catch (err) { showError(err && err.stack ? err.stack : err); }
+            }, 200);
+          }
+        } else if (Date.now() - startedAt > 12000) {
+          bootText.textContent = '画布脚本仍在加载；如果页面已显示 Tela，请点右上角/右下角“∞ 无限画布”。';
+        }
+      }
+
+      frame.addEventListener('load', () => {
+        startedAt = Date.now();
+        const timer = setInterval(tick, 160);
+        setTimeout(() => clearInterval(timer), 60000);
+        tick();
+      });
+    })();
+  </script>
+</body>
+</html>
