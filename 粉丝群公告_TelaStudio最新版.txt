@@ -1,0 +1,24 @@
+【Tela Studio 工作台下载公告】
+
+无限画布已经内置到官方 Tela Studio v0.5.4，新粉丝不需要再单独下载画布补丁包。
+
+安装并启动 Tela Studio 后，点击顶栏右侧的「∞ 无限画布 [实验]」即可进入画布。
+
+下载地址：
+
+GitHub 官方最新版页面：
+https://github.com/panxxpan/Tela-H3-Studio/releases/latest
+
+免代理加速直链（跟随最新 Release，当前 v0.5.4）：
+https://gh-proxy.com/https://github.com/panxxpan/Tela-H3-Studio/releases/latest/download/Tela-H3-Studio-v0.5.4.zip
+
+注意：
+
+- Studio 压缩包只包含工作台源码和前端资源，不含 tela 引擎本体和模型；引擎请到 Tela Releases 下载：https://github.com/sfumato-ai/tela/releases
+- v0.5.4 及以上版本优先使用官方内嵌画布，不要叠加旧版独立画布补丁。
+- 旧版 0.5.22 / 0.5.3 如需画布兜底，再使用独立画布补丁包。
+- 画布工程保存在浏览器本地，更新工作台不会删除；清理浏览器站点数据会清除画布布局。
+
+如果加速直链失效，请打开 GitHub 官方最新版页面，下载最新的 Tela-H3-Studio 压缩包。
+
+Tela Studio 由官方永久免费开源发布，请勿购买倒卖整合包。
