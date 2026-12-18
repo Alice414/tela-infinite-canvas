@@ -1,15 +1,15 @@
 {
-  "latest_version": "1.0.1",
+  "latest_version": "1.0.2",
   "compatible": {
     "tela_studio": ">=0.5.4 <0.6.0",
     "tela_engine": ">=0.5.20",
     "canvas_schema": 1,
-    "tested_versions": ["0.5.4"]
+    "tested_versions": ["0.5.4", "0.5.5"]
   },
-  "release_url": "https://github.com/Alice414/tela-infinite-canvas/releases/tag/v1.0.1",
-  "release_notes": "画布补丁 v1.0.1：接入后台下载、SHA-256 校验、路径白名单、旧版备份与一键回滚；更新面板显示下载进度和备份列表。",
-  "asset_url": "https://github.com/Alice414/tela-infinite-canvas/releases/download/v1.0.1/canvas-patch-v1.0.1.zip",
-  "expected_sha256": "20ff3438a2286223a727c1796ed04d2711cddb5236085a864b8f969c446404b9",
+  "release_url": "https://github.com/Alice414/tela-infinite-canvas/releases/tag/v1.0.2",
+  "release_notes": "画布补丁 v1.0.2：左键空白拖框多选并批量拖动；节点标题双击进入重命名；素材节点按住左键或中键即可拖动；中键空白拖动平移。",
+  "asset_url": "https://github.com/Alice414/tela-infinite-canvas/releases/download/v1.0.2/canvas-patch-v1.0.2.zip",
+  "expected_sha256": "a10581748959692e354c14f17f7b3c484dd0bd86ee4c841efd0b3fb5bf5a18eb",
   "files": [
     "studio/static/canvas/tela-canvas.js",
     "studio/static/canvas/tela-canvas.css",
