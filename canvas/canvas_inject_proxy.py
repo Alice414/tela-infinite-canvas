@@ -28,7 +28,7 @@ LISTEN_HOST = "127.0.0.1"
 LISTEN_PORT = int(os.environ.get("TELA_CANVAS_PROXY_PORT", "17860"))
 UPSTREAM_HOST = "127.0.0.1"
 UPSTREAM_PORT = int(os.environ.get("TELA_INTERNAL_PORT", "17862"))
-CANVAS_VERSION = "20261217q"
+CANVAS_VERSION = "20261217r"
 STARTED_AT = time.monotonic()
 _NO_PROXY_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 

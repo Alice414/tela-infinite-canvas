@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Tela Infinite Canvas",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "为 Tela Studio 注入稳定的无限画布入口，支持代理注入失败时直接打开独立画布页。",
   "content_scripts": [
     {

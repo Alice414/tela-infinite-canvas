@@ -6,7 +6,7 @@
 )
 
 $ErrorActionPreference = "Stop"
-$CanvasVersion = "20261217q"
+$CanvasVersion = "20261217r"
 $PackageRoot = Split-Path -Parent $PSScriptRoot
 
 function Write-Step {

@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const CANVAS_VERSION = '20261217q';
+  const CANVAS_VERSION = '20261217r';
   const CSS_URL = `/static/tela-canvas.css?v=${CANVAS_VERSION}`;
   const JS_URL = `/static/tela-canvas.js?v=${CANVAS_VERSION}`;
   const STATE_HOOK_ID = 'tela-canvas-state-hook';

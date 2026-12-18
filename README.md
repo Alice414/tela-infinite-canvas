@@ -6,7 +6,9 @@
 
 - GitHub 仓库：<https://github.com/Alice414/tela-infinite-canvas>
 - 最新发布：<https://github.com/Alice414/tela-infinite-canvas/releases/latest>
-- 发布压缩包：<https://github.com/Alice414/tela-infinite-canvas/releases/download/v0.1.0/tela-infinite-canvas-v0.1.0.zip>
+- 发布压缩包：<https://github.com/Alice414/tela-infinite-canvas/releases/download/v0.1.6/tela-infinite-canvas-v0.1.6.zip>
+
+> 说明：Tela Studio `v0.5.4` 及以上版本已内嵌官方无限画布，优先使用官方版本；本仓库仅用于旧版 Studio / 内核兼容兜底和实验功能维护。
 
 ## 功能
 
@@ -29,7 +31,7 @@
 ## 环境要求
 
 - Windows 10/11。
-- 已安装 Tela Studio，推荐版本 `0.5.3` 或更新的兼容版本。
+- Tela Studio `v0.5.4` 及以上优先使用官方内嵌画布；本包兼容旧版 `0.5.22` / `0.5.3` 等运行环境。
 - Tela Studio 自带的 Python 运行环境可正常使用。
 - 画布仅访问本机 `127.0.0.1` 服务，不依赖外部云 API。
 
