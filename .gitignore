@@ -27,6 +27,10 @@ dist/
 *.7z
 *.rar
 
+# In-repo patch packages are tracked for static mirror (jsDelivr / statically) download
+!patches/
+!patches/*.zip
+
 # Editor / OS
 .vscode/
 .idea/
