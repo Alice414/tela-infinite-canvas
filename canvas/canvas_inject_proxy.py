@@ -28,7 +28,19 @@ LISTEN_HOST = "127.0.0.1"
 LISTEN_PORT = int(os.environ.get("TELA_CANVAS_PROXY_PORT", "17860"))
 UPSTREAM_HOST = "127.0.0.1"
 UPSTREAM_PORT = int(os.environ.get("TELA_INTERNAL_PORT", "17862"))
-CANVAS_VERSION = "20261217j"
+CANVAS_VERSION = "20261217q"
+STARTED_AT = time.monotonic()
+_NO_PROXY_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+try:
+    sys.stdout.reconfigure(line_buffering=True)
+    sys.stderr.reconfigure(line_buffering=True)
+except Exception:
+    pass
+
+
+def _log(message: str) -> None:
+    print(f"[canvas-proxy {time.monotonic() - STARTED_AT:6.1f}s] {message}", flush=True)
 
 HOP_BY_HOP = {
     "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
@@ -45,6 +57,52 @@ CANVAS_BUTTON = (
 CANVAS_BOOT = r'''
 <script>
 (function () {
+  function canvasIsOpen() {
+    var overlay = document.getElementById('telaCanvasOverlay');
+    return !!overlay && getComputedStyle(overlay).display !== 'none';
+  }
+
+  function navButtonIsVisible() {
+    var btn = document.getElementById('tab-canvas');
+    if (!btn) return false;
+    var rect = btn.getBoundingClientRect();
+    var style = getComputedStyle(btn);
+    return rect.width > 0 && rect.height > 0 &&
+      style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0';
+  }
+
+  function ensureFloatingButton() {
+    var fab = document.getElementById('tc-floating-entry');
+    if (!fab) {
+      fab = document.createElement('button');
+      fab.id = 'tc-floating-entry';
+      fab.type = 'button';
+      fab.title = '打开 Tela 无限画布';
+      fab.textContent = '∞ 画布';
+      fab.setAttribute('aria-label', '打开 Tela 无限画布');
+      fab.style.cssText = [
+        'position:fixed', 'right:18px', 'bottom:18px', 'z-index:2147483646',
+        'padding:11px 18px', 'border-radius:999px',
+        'border:1px solid rgba(151,166,255,.55)',
+        'background:linear-gradient(135deg,#5b6cff,#8a5cff)',
+        'color:#fff', 'font:700 14px/1 system-ui,"Microsoft YaHei",sans-serif',
+        'box-shadow:0 12px 34px rgba(65,75,220,.42)', 'cursor:pointer',
+        'display:none', 'align-items:center', 'gap:6px'
+      ].join(';');
+      fab.addEventListener('click', function () {
+        if (typeof window.openTelaCanvas === 'function') {
+          window.openTelaCanvas();
+        } else {
+          location.reload();
+        }
+      });
+      (document.body || document.documentElement).appendChild(fab);
+    }
+
+    var shouldShow = !canvasIsOpen() && !navButtonIsVisible();
+    fab.style.display = shouldShow ? 'inline-flex' : 'none';
+  }
+
   function ensureCanvasButton() {
     var nav = document.querySelector('.task-tabs');
     if (nav && !document.getElementById('tab-canvas')) {
@@ -58,14 +116,17 @@ CANVAS_BOOT = r'''
       });
       nav.appendChild(btn);
     }
+    ensureFloatingButton();
   }
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', ensureCanvasButton, { once: true });
   } else {
     ensureCanvasButton();
   }
+  setInterval(ensureFloatingButton, 500);
   new MutationObserver(ensureCanvasButton).observe(document.documentElement, {
-    childList: true, subtree: true
+    childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class']
   });
 })();
 </script>
@@ -86,23 +147,38 @@ def _port_open(host: str, port: int, timeout: float = 0.5) -> bool:
         return False
 
 
-def _is_tela_port(port: int, timeout: float = 0.8) -> bool:
+def _is_tela_port(port: int, timeout: float = 1.5) -> bool:
+    if not _port_open(UPSTREAM_HOST, port, timeout=0.25):
+        return False
     try:
-        with urllib.request.urlopen(
-            f"http://{UPSTREAM_HOST}:{port}/api/integrity/status", timeout=timeout
+        with _NO_PROXY_OPENER.open(
+            f"http://{UPSTREAM_HOST}:{port}/api/status", timeout=timeout
         ) as resp:
-            return resp.status == 200 and b'"ok"' in resp.read(4096)
+            body = resp.read(4096)
+            return resp.status == 200 and (b'"version"' in body or b'"boot_id"' in body)
+    except Exception:
+        pass
+
+    # 不同 Tela 版本的状态接口字段可能不同；首页能返回 Tela 前端也可作为兜底。
+    try:
+        with _NO_PROXY_OPENER.open(
+            f"http://{UPSTREAM_HOST}:{port}/", timeout=timeout
+        ) as resp:
+            body = resp.read(8192).lower()
+            return resp.status == 200 and (b'id="root"' in body or b'tela' in body)
     except Exception:
         return False
 
 
-def _discover_upstream_port() -> int | None:
+def _discover_upstream_port(fast: bool = False) -> int | None:
     candidates = []
     env_port = int(os.environ.get("TELA_INTERNAL_PORT", "0") or 0)
     if env_port:
         candidates.append(env_port)
     candidates.append(UPSTREAM_PORT)
-    candidates.extend(range(17860, 17890))
+    candidates.append(17860)
+    if not fast:
+        candidates.extend(range(17861, 17890))
     seen = set()
     for port in candidates:
         if port in seen or port == LISTEN_PORT:
@@ -124,7 +200,7 @@ def _resolve_upstream_port(force: bool = False) -> int:
     with _upstream_lock:
         if not force and _upstream_cache["port"] and now - _upstream_cache["checked_at"] < 5:
             return int(_upstream_cache["port"])
-        port = _discover_upstream_port()
+        port = _discover_upstream_port(fast=not force)
         if port is None:
             port = UPSTREAM_PORT
         _upstream_cache["port"] = port
@@ -133,7 +209,7 @@ def _resolve_upstream_port(force: bool = False) -> int:
 
 
 def _start_tela_worker() -> subprocess.Popen | None:
-    if _discover_upstream_port():
+    if _discover_upstream_port(fast=True):
         return None
     python = ROOT / "python_embeded" / "python.exe"
     if not python.exists():
@@ -143,9 +219,12 @@ def _start_tela_worker() -> subprocess.Popen | None:
     log = open(log_dir / "canvas-proxy-tela.log", "ab")
     env = os.environ.copy()
     env["TELA_PORT"] = str(UPSTREAM_PORT)
+    env["TELA_INTERNAL_PORT"] = str(UPSTREAM_PORT)
     env["TELA_NO_BROWSER"] = "1"
     env["PYTHONUTF8"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
+    env["PYTHONUNBUFFERED"] = "1"
+    _log(f"starting Tela worker: {python} {ROOT / 'run_tela.py'} --worker")
     return subprocess.Popen(
         [str(python), str(ROOT / "run_tela.py"), "--worker"],
         cwd=str(ROOT), env=env, stdout=log, stderr=subprocess.STDOUT,
@@ -156,22 +235,22 @@ def _start_tela_worker() -> subprocess.Popen | None:
 def wait_for_tela(timeout: float = 45.0) -> bool:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        if _discover_upstream_port():
+        if _discover_upstream_port(fast=True):
             return True
         time.sleep(1.0)
-    return False
+    return _discover_upstream_port(fast=False) is not None
 
 
 def ensure_tela_worker() -> subprocess.Popen | None:
     global _tela_child
     with _tela_start_lock:
-        if _discover_upstream_port():
+        if _discover_upstream_port(fast=True):
             return None
         if _tela_child is not None and _tela_child.poll() is None:
             return _tela_child
         _tela_child = _start_tela_worker()
         if _tela_child is not None:
-            print(f"[canvas-proxy] started Tela worker pid={_tela_child.pid} on {UPSTREAM_PORT}", flush=True)
+            _log(f"Tela worker pid={_tela_child.pid} on {UPSTREAM_PORT}")
         return _tela_child
 
 
@@ -195,6 +274,21 @@ def _decode_html(body: bytes, encoding: str) -> bytes:
 
 def _inject_html(body: bytes) -> bytes:
     html = body.decode("utf-8", errors="replace")
+
+    # 旧版本可能已经把带版本号的资源标签写进页面；强制更新查询参数，避免浏览器继续使用旧缓存。
+    html = re.sub(
+        r'(tela-canvas\.css\?v=)[^"\'&\s>]+',
+        lambda match: match.group(1) + CANVAS_VERSION,
+        html,
+        flags=re.IGNORECASE,
+    )
+    html = re.sub(
+        r'(tela-canvas\.js\?v=)[^"\'&\s>]+',
+        lambda match: match.group(1) + CANVAS_VERSION,
+        html,
+        flags=re.IGNORECASE,
+    )
+
     if 'id="tab-canvas"' not in html:
         nav_close_pattern = re.compile(r"(</nav>)", re.IGNORECASE)
         if nav_close_pattern.search(html):
@@ -461,7 +555,8 @@ try {
                 resp = conn.getresponse()
                 content_type = resp.getheader("Content-Type", "") or ""
                 content_encoding = resp.getheader("Content-Encoding", "") or ""
-                is_html = "text/html" in content_type.lower() and self.path.split("?", 1)[0] in {"/", "/index.html"}
+                route = self.path.split("?", 1)[0]
+                is_html = "text/html" in content_type.lower() and not route.startswith("/api/")
 
                 if is_html:
                     raw = resp.read()
@@ -469,7 +564,10 @@ try {
                     injected = _inject_html(decoded)
                     self.send_response(resp.status, resp.reason)
                     for key, value in resp.getheaders():
-                        if key.lower() in HOP_BY_HOP or key.lower() in {"content-encoding", "content-length"}:
+                        lower_key = key.lower()
+                        if lower_key in HOP_BY_HOP or lower_key in {"content-encoding", "content-length"}:
+                            continue
+                        if lower_key in {"content-security-policy", "content-security-policy-report-only"}:
                             continue
                         self.send_header(key, value)
                     self.send_header("Content-Length", str(len(injected)))
@@ -480,7 +578,10 @@ try {
 
                 self.send_response(resp.status, resp.reason)
                 for key, value in resp.getheaders():
-                    if key.lower() in HOP_BY_HOP:
+                    lower_key = key.lower()
+                    if lower_key in HOP_BY_HOP:
+                        continue
+                    if lower_key in {"content-security-policy", "content-security-policy-report-only"}:
                         continue
                     self.send_header(key, value)
                 self.end_headers()
@@ -502,7 +603,7 @@ try {
                     _invalidate_upstream_cache()
                     child = ensure_tela_worker()
                     if child is not None:
-                        print(f"[canvas-proxy] waiting for Tela worker pid={child.pid}", flush=True)
+                        _log(f"waiting for Tela worker pid={child.pid}")
                     wait_for_tela(45.0)
                     continue
                 break
@@ -527,15 +628,14 @@ try {
 
 
 def main() -> int:
+    _log(f"canvas proxy starting on {LISTEN_HOST}:{LISTEN_PORT}, upstream={UPSTREAM_HOST}:{UPSTREAM_PORT}")
     child = ensure_tela_worker()
-    upstream_port = _resolve_upstream_port(force=True)
-    if child is not None:
-        print(f"[canvas-proxy] started Tela worker pid={child.pid} on {UPSTREAM_PORT}", flush=True)
+    upstream_port = _resolve_upstream_port(force=False)
 
     ThreadingHTTPServer.daemon_threads = True
     server = ThreadingHTTPServer((LISTEN_HOST, LISTEN_PORT), CanvasProxyHandler)
-    print(f"[canvas-proxy] Tela canvas entry: http://{LISTEN_HOST}:{LISTEN_PORT}/", flush=True)
-    print(f"[canvas-proxy] upstream: http://{UPSTREAM_HOST}:{upstream_port}/", flush=True)
+    _log(f"canvas entry ready: http://{LISTEN_HOST}:{LISTEN_PORT}/")
+    _log(f"upstream target: http://{UPSTREAM_HOST}:{upstream_port}/")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

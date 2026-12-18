@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Tela Infinite Canvas",
-  "version": "0.1.0",
-  "description": "为 Tela Studio 注入 LibTV 风格无限画布入口。",
+  "version": "0.1.5",
+  "description": "为 Tela Studio 注入稳定的无限画布入口，支持代理注入失败时直接打开独立画布页。",
   "content_scripts": [
     {
       "matches": [
@@ -10,7 +10,8 @@
         "http://localhost/*"
       ],
       "js": ["content.js"],
-      "run_at": "document_idle"
+      "run_at": "document_idle",
+      "all_frames": false
     }
   ],
   "host_permissions": [

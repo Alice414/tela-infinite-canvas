@@ -38,14 +38,15 @@
 1. 解压发布压缩包。
 2. 双击 `安装画布.bat`。
 3. 安装程序会自动查找 Tela Studio 目录；如果没有找到，会提示手动输入包含 `run_tela.py` 和 `studio` 文件夹的目录。
-4. 安装完成后，双击桌面的 `Tela无限画布` 快捷方式，或运行 Tela 目录中的 `打开无限画布.bat`。
+4. 安装完成后，安装器会备份并接管桌面原 Tela 图标；以后双击原来的 Tela Studio 图标即可进入画布。也可以双击 `Tela无限画布` 快捷方式。
 
-安装程序只会复制画布相关文件，并创建桌面快捷方式，不会删除 Tela 本体、用户素材、任务记录或模型文件。
+安装程序只会复制画布相关文件、备份并接管桌面快捷方式，不会删除 Tela 本体、用户素材、任务记录或模型文件。需要恢复原图标时运行 `恢复Tela原始图标.bat`。
 
 ## 启动与使用
 
-- 启动画布后，代理会自动发现 Tela 后端；如果 Tela 尚未启动，代理会尝试启动本地 worker。
-- 在 Tela 工作台顶部点击 `∞ 无限画布` 也可以进入画布。
+- 桌面启动链会自动发现或启动 Tela 后端、画布代理，并以 Edge 应用窗口打开 Tela 主页。
+- 可直接访问 `http://127.0.0.1:17860/static/canvas.html` 进入独立画布页。
+- 如果 Tela 顶部没有标签，启动器会自动加载浏览器扩展，页面右下角会固定显示 `∞ 画布` 按钮。
 - 画布数据保存在当前浏览器的 localStorage 中；清理浏览器站点数据会清除画布布局。
 - 素材删除会删除 Tela 素材目录中的原文件及同名元数据，请谨慎使用。
 
@@ -74,18 +75,30 @@ tela-infinite-canvas/
 ├─ scripts/
 │  ├─ install.ps1
 │  ├─ uninstall.ps1
-│  └─ start_canvas.ps1
+│  ├─ start_canvas.ps1
+│  ├─ launch_tela_canvas.ps1
+│  ├─ takeover_tela_shortcuts.ps1
+│  ├─ restore_tela_shortcuts.ps1
+│  ├─ diagnose_canvas.ps1
+│  ├─ 安装浏览器入口.bat
+│  ├─ 接管Tela桌面图标.bat
+│  └─ 恢复Tela原始图标.bat
+├─ 启动Tela画布桌面端.vbs
 ├─ 安装画布.bat
 ├─ 卸载画布.bat
+├─ 诊断画布.bat
+├─ 接管Tela桌面图标.bat
+├─ 恢复Tela原始图标.bat
+├─ 粉丝更新说明.txt
 ├─ CHANGELOG.md
 └─ LICENSE
 ```
 
 ## 可选浏览器扩展
 
-如果不使用本地代理注入，也可以在 Edge/Chrome 中打开 `chrome://extensions`，开启开发者模式，选择“加载已解压的扩展程序”，加载 `canvas-browser-extension` 目录。
+如果代理注入被新版 Tela 的 CSP 策略拦截，可双击 Tela 目录中的 `安装浏览器入口.bat`，或在 Edge/Chrome 中打开 `edge://extensions` / `chrome://extensions`，开启开发者模式，选择“加载已解压的扩展程序”，加载 `canvas-browser-extension` 目录。
 
-扩展方式需要 Tela 页面与画布静态资源可被浏览器访问；推荐普通用户使用一键安装脚本。
+扩展会在 Tela 页面右下角固定显示 `∞ 画布` 按钮；画布浮层不可用时，会直接打开 `/static/canvas.html`。扩展方式需要 Tela 页面与画布静态资源可被浏览器访问；推荐普通用户使用一键安装脚本。
 
 ## 隐私与安全
 

@@ -44,13 +44,28 @@ Get-CimInstance Win32_Process |
         Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
     }
 
+$restoreScript = Join-Path $TelaRoot "restore_tela_shortcuts.ps1"
+if (Test-Path -LiteralPath $restoreScript) {
+    Write-Host "恢复原始 Tela 桌面图标..." -ForegroundColor Cyan
+    & $restoreScript -TelaRoot $TelaRoot
+}
+
 $files = @(
     "studio\static\tela-canvas.js",
     "studio\static\tela-canvas.css",
     "studio\static\canvas.html",
     "canvas_inject_proxy.py",
     "start_canvas.ps1",
+    "launch_tela_canvas.ps1",
+    "启动Tela画布桌面端.vbs",
+    "takeover_tela_shortcuts.ps1",
+    "restore_tela_shortcuts.ps1",
     "打开无限画布.bat",
+    "diagnose_canvas.ps1",
+    "诊断画布.bat",
+    "安装浏览器入口.bat",
+    "接管Tela桌面图标.bat",
+    "恢复Tela原始图标.bat",
     "canvas-browser-extension\content.js",
     "canvas-browser-extension\manifest.json"
 )
