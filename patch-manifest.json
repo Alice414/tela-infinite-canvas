@@ -1,15 +1,15 @@
 {
-  "latest_version": "1.0.2",
+  "latest_version": "1.0.3",
   "compatible": {
     "tela_studio": ">=0.5.4 <0.6.0",
     "tela_engine": ">=0.5.20",
     "canvas_schema": 1,
     "tested_versions": ["0.5.4", "0.5.5"]
   },
-  "release_url": "https://github.com/Alice414/tela-infinite-canvas/releases/tag/v1.0.2",
-  "release_notes": "画布补丁 v1.0.2：左键空白拖框多选并批量拖动；节点标题双击进入重命名；素材节点按住左键或中键即可拖动；中键空白拖动平移。",
-  "asset_url": "https://github.com/Alice414/tela-infinite-canvas/releases/download/v1.0.2/canvas-patch-v1.0.2.zip",
-  "expected_sha256": "a10581748959692e354c14f17f7b3c484dd0bd86ee4c841efd0b3fb5bf5a18eb",
+  "release_url": "https://github.com/Alice414/tela-infinite-canvas/releases/tag/v1.0.3",
+  "release_notes": "画布补丁 v1.0.3：修复已是最新版本后检查更新按钮橙色感叹号残留；修复节点与视频生成参数面板层级穿模，参数按钮与生成条不再穿透到相邻素材节点之上，选中节点置顶。",
+  "asset_url": "https://github.com/Alice414/tela-infinite-canvas/releases/download/v1.0.3/canvas-patch-v1.0.3.zip",
+  "expected_sha256": "0d9497dfba8a6da7645a17e53299b8a9098d2b4aceceba4a5b2e417b39a91ae4",
   "files": [
     "studio/static/canvas/tela-canvas.js",
     "studio/static/canvas/tela-canvas.css",
