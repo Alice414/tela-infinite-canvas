@@ -1,0 +1,13 @@
+{
+  "latest_version": "1.0.0",
+  "compatible": {
+    "tela_studio": ">=0.5.4 <0.6.0",
+    "tela_engine": ">=0.5.20",
+    "canvas_schema": 1,
+    "tested_versions": ["0.5.4"]
+  },
+  "release_url": "https://github.com/Alice414/tela-infinite-canvas/releases",
+  "release_notes": "内置画布更新检查入口：打开画布后后台检查补丁版本；发现兼容新版本时高亮提醒；更新面板展示版本号、检查时间、更新日志与兼容说明。",
+  "asset_url": "",
+  "expected_sha256": ""
+}
