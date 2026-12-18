@@ -1,13 +1,18 @@
 {
-  "latest_version": "1.0.0",
+  "latest_version": "1.0.1",
   "compatible": {
     "tela_studio": ">=0.5.4 <0.6.0",
     "tela_engine": ">=0.5.20",
     "canvas_schema": 1,
     "tested_versions": ["0.5.4"]
   },
-  "release_url": "https://github.com/Alice414/tela-infinite-canvas/releases",
-  "release_notes": "内置画布更新检查入口：打开画布后后台检查补丁版本；发现兼容新版本时高亮提醒；更新面板展示版本号、检查时间、更新日志与兼容说明。",
-  "asset_url": "",
-  "expected_sha256": ""
+  "release_url": "https://github.com/Alice414/tela-infinite-canvas/releases/tag/v1.0.1",
+  "release_notes": "画布补丁 v1.0.1：接入后台下载、SHA-256 校验、路径白名单、旧版备份与一键回滚；更新面板显示下载进度和备份列表。",
+  "asset_url": "https://github.com/Alice414/tela-infinite-canvas/releases/download/v1.0.1/canvas-patch-v1.0.1.zip",
+  "expected_sha256": "20ff3438a2286223a727c1796ed04d2711cddb5236085a864b8f969c446404b9",
+  "files": [
+    "studio/static/canvas/tela-canvas.js",
+    "studio/static/canvas/tela-canvas.css",
+    "studio/static/js/modals/system-modals.js"
+  ]
 }
