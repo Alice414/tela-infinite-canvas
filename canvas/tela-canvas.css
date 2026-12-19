@@ -692,5 +692,5 @@ input.tc-node-title:focus{border-color:#7c6cff;background:#0d111b;}
 .tc-mask-toolbar .tc-mini.primary{background:linear-gradient(135deg,#7c6cff,#38bdf8);border-color:transparent;color:#fff;font-weight:800;}
 .tc-mask-stage{position:relative;flex:1;display:flex;align-items:center;justify-content:center;padding:20px;overflow:hidden;}
 .tc-mask-img,.tc-mask-canvas{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;object-fit:contain;border-radius:10px;}
-.tc-mask-img{opacity:.55;}
+.tc-mask-img{opacity:.85;}
 .tc-mask-canvas{cursor:crosshair;touch-action:none;}
