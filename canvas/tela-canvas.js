@@ -4,6 +4,33 @@
 
   const LS_KEY = 'tela_libtv_canvas_v1';
   const PRESET_KEY = 'tela_libtv_prompt_presets_v1';
+  const PATCH_CURRENT_VERSION = '1.0.5';
+  const PATCH_REPO_OWNER = 'Alice414';
+  const PATCH_REPO_NAME = 'tela-infinite-canvas';
+  const PATCH_REPO_BRANCH = 'main';
+  const PATCH_MANIFEST_PATH = 'patch-manifest.json';
+  const PATCH_MANIFEST_URLS = [
+    `https://raw.githubusercontent.com/${PATCH_REPO_OWNER}/${PATCH_REPO_NAME}/${PATCH_REPO_BRANCH}/${PATCH_MANIFEST_PATH}`,
+    `https://cdn.jsdelivr.net/gh/${PATCH_REPO_OWNER}/${PATCH_REPO_NAME}@${PATCH_REPO_BRANCH}/${PATCH_MANIFEST_PATH}`,
+    `https://cdn.statically.io/gh/${PATCH_REPO_OWNER}/${PATCH_REPO_NAME}/${PATCH_REPO_BRANCH}/${PATCH_MANIFEST_PATH}`
+  ];
+  const PATCH_REPO_URL = `https://github.com/${PATCH_REPO_OWNER}/${PATCH_REPO_NAME}`;
+  const patchUpdate = {
+    status: 'idle',
+    checkedAt: '',
+    latest: '',
+    notes: '',
+    releaseUrl: PATCH_REPO_URL,
+    updateAvailable: false,
+    compatible: true,
+    reason: '',
+    error: '',
+    assetUrl: '',
+    expectedSha256: '',
+    manifestFiles: [],
+    install: { phase: 'idle', pct: 0, message: '', ok: false, error: '', backupName: '' },
+    backups: []
+  };
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
@@ -13,7 +40,8 @@
     image: { label: '图片生成', icon: '图', width: 330 },
     video: { label: '视频生成', icon: '影', width: 350 },
     audio: { label: '音频素材', icon: '音', width: 300 },
-    asset: { label: '角色/场景/素材', icon: '材', width: 310 }
+    asset: { label: '角色/场景/素材', icon: '材', width: 310 },
+    continuation: { label: '视频续写', icon: '续', width: 320 }
   };
 
   let canvas = null;
@@ -87,6 +115,289 @@
     });
   }
 
+  function compareVersions(left, right) {
+    const norm = v => String(v || '').replace(/^v/i, '').split('.').map(n => Number.parseInt(n, 10) || 0);
+    const a = norm(left);
+    const b = norm(right);
+    for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+      const av = a[i] || 0;
+      const bv = b[i] || 0;
+      if (av > bv) return 1;
+      if (av < bv) return -1;
+    }
+    return 0;
+  }
+
+  function readStudioVersion() {
+    const tag = document.getElementById('verTag');
+    const match = String(tag?.textContent || '').match(/v?(\d+\.\d+\.\d+)/);
+    return match ? match[1] : '';
+  }
+
+  function satisfiesConstraint(version, constraint) {
+    if (!version) return true;
+    const match = constraint.trim().match(/^([<>=!~]+)?\s*(.+)$/);
+    if (!match) return true;
+    const op = match[1] || '>=';
+    const target = match[2];
+    const cmp = compareVersions(version, target);
+    if (op === '>=') return cmp >= 0;
+    if (op === '<=') return cmp <= 0;
+    if (op === '>') return cmp > 0;
+    if (op === '<') return cmp < 0;
+    if (op === '=') return cmp === 0;
+    return true;
+  }
+
+  function satisfiesRange(version, range) {
+    if (!range || !version) return true;
+    return String(range).split(/\s+/).filter(Boolean).every(c => satisfiesConstraint(version, c));
+  }
+
+  function checkPatchCompatibility(manifest) {
+    const compat = manifest.compatible || {};
+    const studio = readStudioVersion();
+    const studioRange = compat.tela_studio || compat.compatible_tela || '';
+    if (studioRange && !satisfiesRange(studio, studioRange)) {
+      return { ok: false, reason: `补丁仅支持 Tela Studio ${studioRange}，当前为 ${studio || '未知版本'}。` };
+    }
+    if (Number(compat.canvas_schema) && Number(compat.canvas_schema) !== 1) {
+      return { ok: false, reason: '当前画布存档结构与补丁版本不匹配。' };
+    }
+    return { ok: true, reason: '' };
+  }
+
+  function renderPatchUpdate() {
+    if (!canvas) return;
+    const btn = $('#tcUpdateCheck', canvas);
+    const badge = $('#tcUpdateBadge', canvas);
+    const latest = $('#tcUpdateLatest', canvas);
+    const time = $('#tcUpdateTime', canvas);
+    const summary = $('#tcUpdateSummary', canvas);
+    const notesWrap = $('#tcUpdateNotesWrap', canvas);
+    const notes = $('#tcUpdateNotes', canvas);
+    const applyBtn = $('#tcUpdateApply', canvas);
+    const releaseLink = $('#tcUpdateRelease', canvas);
+    const progressWrap = $('#tcUpdateProgressWrap', canvas);
+    const progressBar = $('#tcUpdateProgressBar', canvas);
+    const progressText = $('#tcUpdateProgressText', canvas);
+    const progressMsg = $('#tcUpdateProgressMsg', canvas);
+    const backupsWrap = $('#tcUpdateBackupsWrap', canvas);
+    const backupsList = $('#tcUpdateBackupsList', canvas);
+    if (!btn || !badge) return;
+
+    btn.classList.toggle('has-update', patchUpdate.updateAvailable && patchUpdate.compatible);
+    const dot = $('.tc-update-dot', btn);
+    if (dot) dot.hidden = !(patchUpdate.updateAvailable && patchUpdate.compatible);
+
+    if (latest) latest.textContent = patchUpdate.latest ? `v${patchUpdate.latest}` : '--';
+    if (time) time.textContent = patchUpdate.checkedAt ? `上次检查 ${patchUpdate.checkedAt}` : '';
+    if (releaseLink) releaseLink.href = patchUpdate.releaseUrl || PATCH_REPO_URL;
+
+    badge.className = 'tc-update-badge';
+    if (patchUpdate.status === 'checking') {
+      badge.classList.add('b-blue');
+      badge.textContent = '检查中';
+      summary.textContent = '正在检查画布补丁版本与兼容信息...';
+    } else if (patchUpdate.status === 'error') {
+      badge.classList.add('b-amber');
+      badge.textContent = '网络暂不可达';
+      summary.textContent = patchUpdate.error || '暂时无法连接补丁仓库，请检查网络或代理后重试。';
+    } else if (patchUpdate.updateAvailable && !patchUpdate.compatible) {
+      badge.classList.add('b-amber');
+      badge.textContent = '不兼容';
+      summary.textContent = patchUpdate.reason || '当前版本与该补丁不兼容，已停止自动安装。';
+    } else if (patchUpdate.updateAvailable) {
+      badge.classList.add('b-amber');
+      badge.textContent = '发现新补丁';
+      summary.textContent = `检测到画布补丁 v${patchUpdate.latest}，当前为 v${PATCH_CURRENT_VERSION}。`;
+    } else if (patchUpdate.status === 'latest') {
+      badge.classList.add('b-green');
+      badge.textContent = '已是最新补丁';
+      summary.textContent = `当前画布补丁 v${PATCH_CURRENT_VERSION} 已是最新版本。`;
+    } else {
+      badge.textContent = '尚未检查';
+      summary.textContent = '打开画布后会自动检查补丁版本。';
+    }
+
+    const hasNotes = !!patchUpdate.notes && patchUpdate.notes.trim();
+    if (notesWrap) notesWrap.hidden = !hasNotes;
+    if (notes) notes.textContent = patchUpdate.notes;
+
+    const installing = ['checking', 'downloading', 'validating', 'backup', 'applying', 'rollback'].includes(patchUpdate.install.phase);
+    if (applyBtn) {
+      applyBtn.hidden = !(patchUpdate.updateAvailable && patchUpdate.compatible);
+      applyBtn.disabled = installing;
+      applyBtn.textContent = installing ? '正在处理…' : '下载并安装补丁';
+    }
+
+    if (progressWrap) {
+      const showProgress = installing || patchUpdate.install.phase === 'done' || patchUpdate.install.phase === 'error';
+      progressWrap.hidden = !showProgress;
+      if (progressBar) progressBar.style.width = `${Math.max(0, Math.min(100, Number(patchUpdate.install.pct) || 0))}%`;
+      if (progressText) progressText.textContent = `${Math.max(0, Math.min(100, Number(patchUpdate.install.pct) || 0))}%`;
+      if (progressMsg) progressMsg.textContent = patchUpdate.install.message || patchUpdate.install.error || '';
+    }
+
+    if (backupsWrap && backupsList) {
+      const hasBackups = Array.isArray(patchUpdate.backups) && patchUpdate.backups.length > 0;
+      backupsWrap.hidden = !hasBackups;
+      if (hasBackups) {
+        backupsList.innerHTML = patchUpdate.backups.map(b => {
+          const name = esc(b.backup_name || '');
+          const time = esc(b.created_at || '');
+          const size = Number(b.size_kb || 0).toFixed(1);
+          return `<div class="tc-update-backup-row">
+            <div><strong>${name}</strong><span class="sub">${time} · ${size} KB</span></div>
+            <button type="button" class="tc-btn" data-patch-rollback="${name}">回滚</button>
+          </div>`;
+        }).join('');
+      }
+    }
+  }
+
+  async function fetchPatchManifest() {
+    let lastError = null;
+    for (const url of PATCH_MANIFEST_URLS) {
+      try {
+        const resp = await fetch(url, { cache: 'no-store' });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        if (!data || typeof data !== 'object') throw new Error('清单 JSON 结构无效');
+        return data;
+      } catch (err) {
+        lastError = err;
+      }
+    }
+    throw lastError || new Error('无法连接补丁清单源');
+  }
+
+  async function checkPatchUpdate({ silent = false } = {}) {
+    if (!canvas || patchUpdate.status === 'checking') return;
+    patchUpdate.status = 'checking';
+    patchUpdate.error = '';
+    patchUpdate.reason = '';
+    renderPatchUpdate();
+    try {
+      const manifest = await fetchPatchManifest();
+      patchUpdate.latest = String(manifest.latest_version || '').replace(/^v/i, '');
+      patchUpdate.notes = String(manifest.release_notes || '');
+      patchUpdate.releaseUrl = String(manifest.release_url || PATCH_REPO_URL);
+      patchUpdate.assetUrl = String(manifest.asset_url || '');
+      patchUpdate.expectedSha256 = String(manifest.expected_sha256 || manifest.sha256 || '');
+      patchUpdate.manifestFiles = Array.isArray(manifest.files) ? manifest.files.map(String) : [];
+      const compatibility = checkPatchCompatibility(manifest);
+      patchUpdate.compatible = compatibility.ok;
+      patchUpdate.reason = compatibility.reason;
+      patchUpdate.updateAvailable = compareVersions(patchUpdate.latest, PATCH_CURRENT_VERSION) > 0;
+      patchUpdate.status = 'latest';
+      patchUpdate.checkedAt = new Date().toLocaleString('zh-CN', { hour12: false });
+      if (!silent && patchUpdate.updateAvailable && patchUpdate.compatible) toast(`发现新画布补丁 v${patchUpdate.latest}`, 'success');
+    } catch (err) {
+      patchUpdate.status = 'error';
+      patchUpdate.error = err.message || String(err);
+      patchUpdate.updateAvailable = false;
+      patchUpdate.checkedAt = new Date().toLocaleString('zh-CN', { hour12: false });
+      if (!silent) toast('画布补丁检查失败：' + patchUpdate.error);
+    }
+    renderPatchUpdate();
+  }
+
+  let patchStatusTimer = null;
+
+  async function syncPatchInstallStatus() {
+    const status = await apiJson('/canvas/patch/status');
+    patchUpdate.install = {
+      phase: status.phase || 'idle',
+      pct: Number(status.pct) || 0,
+      message: status.message || '',
+      ok: !!status.ok,
+      error: status.error || '',
+      backupName: status.backup_name || ''
+    };
+    renderPatchUpdate();
+    return status;
+  }
+
+  async function loadPatchBackups() {
+    try {
+      const res = await apiJson('/canvas/patch/backups');
+      patchUpdate.backups = res.backups || [];
+    } catch {
+      patchUpdate.backups = [];
+    }
+    renderPatchUpdate();
+  }
+
+  async function installPatch() {
+    if (!canvas) return;
+    if (!patchUpdate.assetUrl) {
+      toast('补丁包尚未发布，暂不能安装。');
+      return;
+    }
+    patchUpdate.install = { phase: 'downloading', pct: 0, message: '正在请求安装补丁…', ok: false, error: '', backupName: '' };
+    renderPatchUpdate();
+    try {
+      await apiJson('/canvas/patch/install', { method: 'POST', body: '{}' });
+      if (patchStatusTimer) clearInterval(patchStatusTimer);
+      patchStatusTimer = setInterval(async () => {
+        try {
+          const st = await syncPatchInstallStatus();
+          if (['done', 'error'].includes(st.phase)) {
+            if (patchStatusTimer) clearInterval(patchStatusTimer);
+            patchStatusTimer = null;
+            if (st.ok) {
+              // 磁盘补丁已替换，但当前页面仍运行旧版内置版本号；直接标记为最新，
+              // 避免再用旧版本号复查而误报“发现新补丁”。刷新页面后新内置版本号生效。
+              patchUpdate.updateAvailable = false;
+              patchUpdate.compatible = true;
+              patchUpdate.status = 'latest';
+              patchUpdate.install.phase = 'done';
+              renderPatchUpdate();
+              toast('画布补丁安装完成，刷新页面后生效', 'success');
+              void loadPatchBackups();
+            }
+          }
+        } catch (err) {
+          if (patchStatusTimer) clearInterval(patchStatusTimer);
+          patchStatusTimer = null;
+          patchUpdate.install = { phase: 'error', pct: 0, message: '', ok: false, error: err.message || String(err), backupName: '' };
+          renderPatchUpdate();
+          toast('补丁安装失败：' + (patchUpdate.install.error));
+        }
+      }, 900);
+    } catch (err) {
+      patchUpdate.install = { phase: 'error', pct: 0, message: '', ok: false, error: err.message || String(err), backupName: '' };
+      renderPatchUpdate();
+      toast('补丁安装失败：' + patchUpdate.install.error);
+    }
+  }
+
+  async function rollbackPatch(backupName) {
+    if (!backupName) return;
+    try {
+      await apiJson('/canvas/patch/rollback', { method: 'POST', body: JSON.stringify({ backup_name: backupName }) });
+      toast('已回滚到选定备份', 'success');
+      void loadPatchBackups();
+      void checkPatchUpdate({ silent: true });
+    } catch (err) {
+      toast('回滚失败：' + (err.message || err));
+    }
+  }
+
+  function openPatchUpdateModal() {
+    if (!canvas) return;
+    $('#tcUpdateModal', canvas).hidden = false;
+    renderPatchUpdate();
+    void checkPatchUpdate({ silent: false });
+    void loadPatchBackups();
+  }
+
+  function closePatchUpdateModal() {
+    if (!canvas) return;
+    $('#tcUpdateModal', canvas).hidden = true;
+  }
+
   function optionValues(id) {
     const el = document.getElementById(id);
     if (!el) return [];
@@ -157,6 +468,9 @@
       upscaler: 'off', upScale: 2, upQuant: 'int8', upDetail: 1, upInterval: 15,
       upColorFix: 'lab', upTile: 0,
       directRefs: []
+    };
+    if (type === 'continuation') return {
+      ...base, sourceId: '', capturedFrame: null, frameMode: '', selectTime: ''
     };
     if (type === 'audio') return { ...base, media: null };
     return { ...base, category: 'image', description: '', media: null };
@@ -326,6 +640,223 @@
     return last || null;
   }
 
+  function mediaUrl(m) {
+    if (!m) return '';
+    return m.url || (m.path ? '/outputs/' + String(m.path).replace(/^.*outputs[\\/]/i, '') : '');
+  }
+
+  function continuationSource(n) {
+    const edge = incomingEdges(n.id).find(e => e.toPort === 'refs');
+    return edge ? getNode(edge.from) : null;
+  }
+
+  function captureVideoFrame(media, mode, customTime) {
+    return new Promise((resolve, reject) => {
+      const url = mediaUrl(media);
+      if (!url) { reject(new Error('上游视频暂无可用画面')); return; }
+      const video = document.createElement('video');
+      video.crossOrigin = 'anonymous';
+      video.muted = true;
+      video.preload = 'metadata';
+      video.src = url;
+      const cleanup = () => { video.pause(); video.removeAttribute('src'); };
+      video.addEventListener('loadedmetadata', () => {
+        const dur = video.duration || 0;
+        const t = mode === 'first' ? 0 : mode === 'last' ? Math.max(0, dur - 0.05) : (Number(customTime) || 0);
+        video.currentTime = Math.min(Math.max(t, 0), dur);
+      });
+      video.addEventListener('seeked', () => {
+        try {
+          const w = video.videoWidth, h = video.videoHeight;
+          if (!w || !h) throw new Error('视频画面尚未解码');
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          c.getContext('2d').drawImage(video, 0, 0, w, h);
+          c.toBlob(blob => { cleanup(); blob ? resolve(blob) : reject(new Error('静帧导出失败')); }, 'image/png');
+        } catch (err) { cleanup(); reject(err); }
+      });
+      video.addEventListener('error', () => { cleanup(); reject(new Error('视频加载失败，无法取帧')); });
+    });
+  }
+
+  async function captureFrameFromContinuation(n, mode) {
+    const src = continuationSource(n);
+    const srcMedia = src ? nodeMedia(src) : null;
+    if (!src || !srcMedia || src.data.status !== 'done') {
+      toast('等待上游视频任务完成后再取帧', 'error'); return;
+    }
+    let time = '';
+    if (mode === 'custom') {
+      const videoEl = nodeEls.get(n.id)?.querySelector('video[data-cont-video]');
+      if (!videoEl || !videoEl.duration) { toast('请先在舞台视频上点击选取画面', 'error'); return; }
+      time = videoEl.currentTime;
+    }
+    try {
+      const blob = await captureVideoFrame(srcMedia, mode, time);
+      const file = new File([blob], `frame_${Date.now()}.png`, { type: 'image/png' });
+      const frameNode = addNode('asset', n.x + n.width + 60, n.y, { category: 'image', title: '静帧参考' });
+      const frameMedia = await uploadFile(file, frameNode, 'media');
+      n.data.capturedFrame = frameMedia;
+      n.data.frameMode = mode;
+      n.data.selectTime = String(time);
+      n.data.pickingFrame = false;
+      addEdge(n.id, frameNode.id, 'refs');
+      replaceNode(n.id);
+      toast('已提取静帧并创建参考节点', 'success');
+    } catch (err) {
+      toast(err.message || '取帧失败', 'error');
+    }
+  }
+
+  function createContinuationNode(src) {
+    if (!src) return null;
+    const cont = addNode('continuation', src.x + src.width + 60, src.y, { sourceId: src.id });
+    addEdge(src.id, cont.id, 'refs');
+    toast('已创建视频续写节点并连线', 'success');
+    return cont;
+  }
+
+  let maskEditor = null;
+
+  function closeMaskEditor() {
+    if (maskEditor) { maskEditor.remove(); maskEditor = null; }
+  }
+
+  function maskEditorCoords(canvas, e) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: (e.clientX - rect.left) * (canvas.width / rect.width),
+      y: (e.clientY - rect.top) * (canvas.height / rect.height)
+    };
+  }
+
+  function openMaskEditor(n) {
+    const base = n.data.canvas;
+    if (!base) { toast('请先上传原图，再打开图片编辑', 'error'); return; }
+    closeMaskEditor();
+
+    const wrap = document.createElement('div');
+    wrap.className = 'tc-mask-editor';
+    wrap.innerHTML = `
+      <div class="tc-mask-toolbar">
+        <b>遮罩编辑器</b>
+        <button type="button" class="tc-mini active" data-mask-tool="brush" title="笔刷：白色=重绘区域">笔刷</button>
+        <button type="button" class="tc-mini" data-mask-tool="eraser" title="橡皮：擦除为保留区域">橡皮</button>
+        <label class="tc-mask-slider">笔刷 <input type="range" min="5" max="200" value="40" data-mask-size /></label>
+        <label class="tc-mask-slider">羽化 <input type="range" min="0" max="64" value="12" data-mask-feather /></label>
+        <button type="button" class="tc-mini" data-mask-act="undo">撤销</button>
+        <button type="button" class="tc-mini" data-mask-act="clear">清空</button>
+        <span class="tc-mask-spacer"></span>
+        <button type="button" class="tc-mini" data-mask-act="cancel">取消</button>
+        <button type="button" class="tc-mini primary" data-mask-act="save">保存遮罩</button>
+      </div>
+      <div class="tc-mask-stage" data-mask-stage>
+        <img class="tc-mask-img" draggable="false" alt="原图" />
+        <canvas class="tc-mask-canvas"></canvas>
+      </div>`;
+    document.body.appendChild(wrap);
+    maskEditor = wrap;
+
+    const img = $('.tc-mask-img', wrap);
+    const canvas = $('.tc-mask-canvas', wrap);
+    const ctx = canvas.getContext('2d');
+    const state = { tool: 'brush', size: 40, feather: 12, drawing: false, last: null, stack: [] };
+
+    const pushUndo = () => {
+      try { state.stack.push(ctx.getImageData(0, 0, canvas.width, canvas.height)); } catch {}
+      if (state.stack.length > 30) state.stack.shift();
+    };
+
+    const stamp = (x, y) => {
+      const r = state.size / 2;
+      const c = state.tool === 'eraser' ? '0,0,0' : '255,255,255';
+      const inner = Math.max(0.05, 0.15 - state.feather / 160);
+      const g = ctx.createRadialGradient(x, y, r * inner, x, y, r);
+      g.addColorStop(0, `rgba(${c},1)`);
+      g.addColorStop(1, `rgba(${c},0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    };
+
+    const drawTo = (x, y) => {
+      if (!state.last) { stamp(x, y); }
+      else {
+        const dx = x - state.last.x, dy = y - state.last.y;
+        const dist = Math.hypot(dx, dy);
+        const step = Math.max(1, state.size / 8);
+        const steps = Math.ceil(dist / step);
+        for (let i = 1; i <= steps; i++) stamp(state.last.x + dx * i / steps, state.last.y + dy * i / steps);
+      }
+      state.last = { x, y };
+    };
+
+    const loadMaskInto = (srcImg) => {
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      if (srcImg) ctx.drawImage(srcImg, 0, 0, canvas.width, canvas.height);
+      state.stack = [];
+      pushUndo();
+    };
+
+    img.onload = () => {
+      canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+      if (n.data.mask) {
+        const mImg = new Image();
+        mImg.onload = () => loadMaskInto(mImg);
+        mImg.onerror = () => loadMaskInto(null);
+        mImg.src = mediaUrl(n.data.mask);
+      } else {
+        loadMaskInto(null);
+      }
+    };
+    img.src = mediaUrl(base);
+
+    $$('[data-mask-tool]', wrap).forEach(btn => btn.addEventListener('click', () => {
+      state.tool = btn.dataset.maskTool;
+      $$('[data-mask-tool]', wrap).forEach(b => b.classList.toggle('active', b === btn));
+    }));
+    $('[data-mask-size]', wrap).addEventListener('input', e => { state.size = Number(e.target.value); });
+    $('[data-mask-feather]', wrap).addEventListener('input', e => { state.feather = Number(e.target.value); });
+
+    canvas.addEventListener('pointerdown', e => {
+      e.preventDefault(); canvas.setPointerCapture(e.pointerId);
+      pushUndo();
+      state.drawing = true; state.last = null;
+      const p = maskEditorCoords(canvas, e); drawTo(p.x, p.y);
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (!state.drawing) return;
+      const p = maskEditorCoords(canvas, e); drawTo(p.x, p.y);
+    });
+    const end = () => { state.drawing = false; state.last = null; };
+    canvas.addEventListener('pointerup', end);
+    canvas.addEventListener('pointercancel', end);
+
+    $('[data-mask-act="undo"]', wrap).addEventListener('click', () => {
+      const prev = state.stack.pop();
+      if (prev) ctx.putImageData(prev, 0, 0);
+    });
+    $('[data-mask-act="clear"]', wrap).addEventListener('click', () => {
+      pushUndo(); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    });
+    $('[data-mask-act="cancel"]', wrap).addEventListener('click', closeMaskEditor);
+    $('[data-mask-act="save"]', wrap).addEventListener('click', () => {
+      canvas.toBlob(async blob => {
+        if (!blob) { toast('遮罩导出失败', 'error'); return; }
+        const file = new File([blob], `mask_${Date.now()}.png`, { type: 'image/png' });
+        try {
+          await uploadFile(file, n, 'mask');
+          closeMaskEditor();
+          toast('遮罩已保存并回填节点', 'success');
+        } catch (err) { toast(err.message || '遮罩保存失败', 'error'); }
+      }, 'image/png');
+    });
+
+    const onKey = e => {
+      if (e.key === 'Escape') { closeMaskEditor(); window.removeEventListener('keydown', onKey); }
+    };
+    window.addEventListener('keydown', onKey);
+  }
+
   function mediaHtml(n) {
     const m = nodeMedia(n);
     if (!m) {
@@ -376,6 +907,10 @@
     }
     if (type === 'image') {
       return [['refs', '参考图'], ['prompt', '文本']]
+        .map(([p, label]) => `<div class="tc-port-line is-active"><span class="tc-port in" data-port="${p}"></span><span>${label}</span></div>`).join('');
+    }
+    if (type === 'continuation') {
+      return [['refs', '上游视频']]
         .map(([p, label]) => `<div class="tc-port-line is-active"><span class="tc-port in" data-port="${p}"></span><span>${label}</span></div>`).join('');
     }
     return '';
@@ -473,8 +1008,9 @@
     const head = `
       <div class="tc-node-head" title="拖动移动；按住 Alt 拖动可复制节点">
         <span class="tc-node-icon">${TYPE_META[n.type].icon}</span>
-        <input class="tc-node-title" value="${esc(d.title)}" data-field="title" aria-label="节点名称" />
+        <span class="tc-node-title" data-field="title" title="双击重命名">${esc(d.title)}</span>
         <span class="tc-node-status">${esc(statusText)}</span>
+        ${n.type === 'video' ? `<button class="tc-node-continue" data-act="create-continuation" title="创建视频续写节点">续</button>` : ''}
         <button class="tc-node-close" data-act="delete-node" title="删除节点">×</button>
         <span class="tc-port out" data-port="out" title="拖出连线"></span>
       </div>`;
@@ -638,6 +1174,7 @@
         <div class="tc-row">
           <button type="button" class="tc-mini" data-act="pick-upload" data-role="canvas">${d.canvas ? '替换原图' : '上传原图'}</button>
           <button type="button" class="tc-mini" data-act="pick-upload" data-role="mask">${d.mask ? '替换遮罩' : '上传遮罩'}</button>
+          <button type="button" class="tc-mini" data-act="open-mask-editor" ${d.canvas ? '' : 'disabled'} title="在原图上涂鸦/羽化绘制遮罩">图片编辑</button>
         </div>
         <div class="tc-ref-list">
           ${d.canvas ? `<div class="tc-ref-item">${mediaThumb(d.canvas)}<div class="tc-ref-meta"><b>${esc(d.canvas.name || '原图')}</b><span>白=重绘区域，黑=保留区域</span></div></div>` : ''}
@@ -865,6 +1402,24 @@
             <button type="button" class="tc-generate" data-act="generate" ${d.status === 'running' || d.status === 'queued' ? 'disabled' : ''}>${d.status === 'running' || d.status === 'queued' ? '生成中…' : '＋ 生成'}</button>
           </div>
         </div>`;
+    } else if (n.type === 'continuation') {
+      const src = continuationSource(n);
+      const srcMedia = src ? nodeMedia(src) : null;
+      const srcBusy = src && (src.data.status === 'running' || src.data.status === 'queued');
+      const ready = !!(src && srcMedia && src.data.status === 'done');
+      const srcUrl = srcMedia ? (srcMedia.url || (srcMedia.path ? '/outputs/' + String(srcMedia.path).replace(/^.*outputs[\\/]/i, '') : '')) : '';
+      body = `
+        <div class="tc-cont-stage ${ready ? 'is-ready' : 'is-waiting'}">
+          ${ready && srcUrl
+            ? `<video controls muted preload="metadata" draggable="false" src="${esc(srcUrl)}" data-cont-video="${n.id}"></video>`
+            : `<div class="tc-cont-wait">${srcBusy ? '上游视频生成中…' : '等待视频任务完成中'}</div>`}
+          ${d.capturedFrame ? `<div class="tc-cont-frame">${mediaThumb(d.capturedFrame)}<span>已取静帧</span></div>` : ''}
+        </div>
+        <div class="tc-cont-actions">
+          <button type="button" class="tc-mini" data-act="capture-frame" data-mode="first" ${ready ? '' : 'disabled'}>取首帧</button>
+          <button type="button" class="tc-mini" data-act="capture-frame" data-mode="last" ${ready ? '' : 'disabled'}>取尾帧</button>
+          <button type="button" class="tc-mini" data-act="capture-frame" data-mode="custom" ${ready ? '' : 'disabled'}>自定义选帧</button>
+        </div>`;
     } else if (n.type === 'audio') {
       body = `
         <div class="tc-media">${mediaHtml(n)}</div>
@@ -950,6 +1505,7 @@
       btn.disabled = busy;
       btn.textContent = busy ? '生成中…' : (n.type === 'image' ? '生成图片' : '生成视频');
     }
+    refreshDependents(id);
   }
 
   function portPosition(nodeId, port, side = 'in') {
@@ -2856,13 +3412,16 @@
       let ids = selectedNodeIds();
       if (additive) {
         ids = ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id];
-      } else {
+      } else if (!(ids.includes(id) && ids.length > 1)) {
         ids = [id];
       }
       selectNodes(ids, id);
-      const dragInteractive = e.target.closest('input,button,select,textarea,a,video,audio,img,.tc-media,.tc-result-strip,.tc-param-panel,.tc-ref-list,.tc-script-table,.tc-chips,.tc-player');
+      const dragInteractive = e.target.closest('input,button,select,textarea,a,.tc-param-panel,.tc-ref-list,.tc-script-table,.tc-chips,.tc-result-strip,.tc-player');
+      const mediaDragSource = (nodeEl.dataset.nodeType === 'asset' || nodeEl.dataset.nodeType === 'audio')
+        && !!e.target.closest('.tc-media,img,video,audio');
       const canDragFromBody = (e.target.closest('.tc-node-head') && !dragInteractive)
-        || (e.target.closest('.tc-node-body') && !dragInteractive);
+        || (e.target.closest('.tc-node-body') && !dragInteractive)
+        || mediaDragSource;
       if (canDragFromBody) {
         e.preventDefault();
         const positions = new Map();
@@ -2878,26 +3437,27 @@
 
     if (e.target.closest('.tc-edge-hit,.tc-edge-path')) return;
 
-    if (e.ctrlKey || e.metaKey) {
+    if (e.button === 1) {
       e.preventDefault();
-      const rect = stage.getBoundingClientRect();
-      drag = {
-        type: 'marquee',
-        startX: e.clientX,
-        startY: e.clientY,
-        rect,
-        initialIds: selectedNodeIds(),
-        moved: false
-      };
-      marqueeEl?.classList.add('show');
-      updateMarquee(e);
+      selectNodes([], null);
+      drag = { type: 'pan', sx: e.clientX, sy: e.clientY, ox: state.view.x, oy: state.view.y };
+      stage.classList.add('panning');
       try { stage.setPointerCapture?.(e.pointerId); } catch (_) {}
       return;
     }
 
-    selectNodes([], null);
-    drag = { type: 'pan', sx: e.clientX, sy: e.clientY, ox: state.view.x, oy: state.view.y };
-    stage.classList.add('panning');
+    e.preventDefault();
+    const rect = stage.getBoundingClientRect();
+    drag = {
+      type: 'marquee',
+      startX: e.clientX,
+      startY: e.clientY,
+      rect,
+      initialIds: selectedNodeIds(),
+      moved: false
+    };
+    marqueeEl?.classList.add('show');
+    updateMarquee(e);
     try { stage.setPointerCapture?.(e.pointerId); } catch (_) {}
   }
 
@@ -2993,7 +3553,55 @@
     world?.querySelectorAll('.tc-group.long-pressing').forEach(el => el.classList.remove('long-pressing'));
   }
 
+  function startRenameTitle(nodeEl, n) {
+    const titleEl = nodeEl.querySelector('.tc-node-title');
+    if (!titleEl || titleEl.tagName === 'INPUT') return;
+    const input = document.createElement('input');
+    input.className = 'tc-node-title';
+    input.value = n.data.title || '';
+    input.dataset.field = 'title';
+    input.setAttribute('aria-label', '节点名称');
+    titleEl.replaceWith(input);
+    input.focus();
+    input.select();
+    let finished = false;
+    const toSpan = () => {
+      const span = document.createElement('span');
+      span.className = 'tc-node-title';
+      span.dataset.field = 'title';
+      span.title = '双击重命名';
+      span.textContent = n.data.title || '';
+      input.replaceWith(span);
+    };
+    const commit = () => {
+      if (finished) return;
+      finished = true;
+      const next = input.value.trim();
+      if (next) n.data.title = next;
+      saveState();
+      toSpan();
+    };
+    const cancel = () => {
+      if (finished) return;
+      finished = true;
+      toSpan();
+    };
+    input.addEventListener('blur', commit);
+    input.addEventListener('keydown', ev => {
+      ev.stopPropagation();
+      if (ev.key === 'Enter') { ev.preventDefault(); input.blur(); }
+      else if (ev.key === 'Escape') { ev.preventDefault(); cancel(); }
+    });
+    input.addEventListener('mousedown', ev => ev.stopPropagation());
+  }
+
   function onDblClick(e) {
+    const titleEl = e.target.closest('.tc-node-title');
+    if (titleEl && titleEl.tagName !== 'INPUT') {
+      const nodeEl = titleEl.closest('.tc-node');
+      const n = nodeEl ? getNode(nodeEl.dataset.nodeId) : null;
+      if (n) { e.preventDefault(); startRenameTitle(nodeEl, n); return; }
+    }
     if (e.target.closest('.tc-node,.tc-topbar,.tc-leftbar,.tc-zoombar,.tc-menu')) return;
     const p = screenToWorld(e.clientX, e.clientY);
     showMenu(e.clientX, e.clientY);
@@ -3207,6 +3815,19 @@
       input?.click();
       return;
     }
+    if (act === 'create-continuation' && n) { createContinuationNode(n); return; }
+    if (act === 'capture-frame' && n) {
+      const mode = btn.dataset.mode || 'first';
+      if (mode === 'custom') {
+        n.data.pickingFrame = true;
+        replaceNode(n.id);
+        toast('在舞台视频上点击选取要截取的静帧', 'success');
+      } else {
+        void captureFrameFromContinuation(n, mode);
+      }
+      return;
+    }
+    if (act === 'open-mask-editor' && n) { openMaskEditor(n); return; }
     if (act === 'remove-direct-ref' && n) {
       const idx = Number(btn.dataset.idx);
       if (Number.isInteger(idx)) {
@@ -3616,12 +4237,15 @@
     canvas.innerHTML = `
       <div class="tc-topbar">
         <div class="tc-logo"><span class="tc-mark">∞</span><span>Tela 无限画布</span></div>
+        <span class="tc-beta-banner" title="实验性测试功能">实验性测试功能 (Beta) · 数据仅存本地，生产任务请以主工作台为准</span>
+        <span class="tc-credit" title="版权署名">Tela无限画布由抖音@筑梦空间 开发，禁止商用或倒卖！</span>
         <input id="tcProject" class="tc-project" value="未命名画布" />
         <div class="tc-top-actions">
           <button class="tc-btn" id="tcFit">适应画布</button>
           <button class="tc-btn" id="tcExport">导出</button>
           <button class="tc-btn" id="tcImport">导入</button>
           <button class="tc-btn danger" id="tcClear">清空</button>
+          <button class="tc-btn" id="tcUpdateCheck" title="检查画布补丁更新"><span class="tc-update-dot" hidden>!</span><span>检查更新</span></button>
           <button class="tc-btn primary" id="tcClose">返回 Tela</button>
         </div>
       </div>
@@ -3680,7 +4304,47 @@
         <button type="button" class="tc-btn danger" id="tcDeleteSelected">删除</button>
         <button type="button" class="tc-btn" id="tcClearSelection">取消选择</button>
       </div>
-      <div class="tc-hint">双击空白添加节点 · Ctrl+左键框选/点选，框选后可创建分组 · Alt+拖动节点复制 · 拖动右侧圆点连线 · 滚轮缩放 · 空白拖动平移 · Delete 删除</div>
+      <div class="tc-hint">左键空白拖框多选 · 中键空白拖动平移 · Ctrl/单击加选 · 双击节点标题重命名 · 素材节点按住左键或中键拖动 · Alt+拖动节点复制 · 拖动右侧圆点连线 · 滚轮缩放 · Delete 删除</div>
+      <div class="tc-watermark">Tela无限画布由抖音@筑梦空间 开发，禁止商用或倒卖！</div>
+      <div class="tc-update-mask" id="tcUpdateModal" hidden>
+        <div class="tc-update-dialog" role="dialog" aria-modal="true" aria-label="画布补丁更新">
+          <div class="tc-update-h">
+            <div><b>画布补丁更新</b><span class="sub">仅检查本画布补丁，不替换 Tela Studio 本体</span></div>
+            <button type="button" class="tc-btn" id="tcUpdateClose" title="关闭">×</button>
+          </div>
+          <div class="tc-update-b">
+            <div class="tc-update-card">
+              <div class="tc-update-row">
+                <div class="tc-update-title"><strong>Tela 画布补丁</strong><span class="tc-update-badge" id="tcUpdateBadge">尚未检查</span></div>
+                <button type="button" class="tc-btn" id="tcUpdateRefresh">立即检查</button>
+              </div>
+              <div class="tc-update-versions">
+                <span>当前版本 <code id="tcUpdateCurrent">v${PATCH_CURRENT_VERSION}</code></span>
+                <span>最新版本 <code id="tcUpdateLatest">--</code></span>
+                <span class="sub" id="tcUpdateTime"></span>
+              </div>
+              <div class="sub" id="tcUpdateSummary">打开画布后会自动检查补丁版本。</div>
+              <div id="tcUpdateNotesWrap" hidden>
+                <div class="lbl"><span>版本更新日志</span></div>
+                <pre class="tc-update-notes" id="tcUpdateNotes"></pre>
+              </div>
+              <div class="tc-update-actions">
+                <button type="button" class="tc-btn primary" id="tcUpdateApply" hidden>下载并安装补丁</button>
+                <a class="tc-btn" id="tcUpdateRelease" href="${PATCH_REPO_URL}" target="_blank" rel="noopener">前往补丁仓库 ↗</a>
+              </div>
+              <div id="tcUpdateProgressWrap" hidden>
+                <div class="tc-update-progress-head"><span id="tcUpdateProgressMsg">准备安装…</span><span id="tcUpdateProgressText">0%</span></div>
+                <div class="tc-update-progress-track"><div class="tc-update-progress-bar" id="tcUpdateProgressBar" style="width:0%"></div></div>
+              </div>
+              <div id="tcUpdateBackupsWrap" hidden>
+                <div class="lbl"><span>本地旧版备份（一键回滚）</span></div>
+                <div class="tc-update-backups" id="tcUpdateBackupsList"></div>
+              </div>
+              <div class="sub tc-update-safe">安装前会校验 SHA-256 与文件路径白名单，自动备份当前画布文件；失败或异常时可从备份回滚。</div>
+            </div>
+          </div>
+        </div>
+      </div>
       <div class="tc-menu" id="tcMenu">
         <div class="tc-menu-title">添加节点</div>
         ${Object.keys(TYPE_META).map(k => `<button class="tc-menu-item" data-menu-add="${k}"><span class="ic">${TYPE_META[k].icon}</span>${TYPE_META[k].label}</button>`).join('')}
@@ -3797,6 +4461,15 @@
       renderAll(); saveState();
     });
     $('#tcProject', canvas).addEventListener('input', e => { state.project = e.target.value; saveState(); });
+    $('#tcUpdateCheck', canvas).addEventListener('click', openPatchUpdateModal);
+    $('#tcUpdateClose', canvas).addEventListener('click', closePatchUpdateModal);
+    $('#tcUpdateRefresh', canvas).addEventListener('click', () => checkPatchUpdate({ silent: false }));
+    $('#tcUpdateModal', canvas).addEventListener('click', e => { if (e.target === $('#tcUpdateModal', canvas)) closePatchUpdateModal(); });
+    $('#tcUpdateApply', canvas).addEventListener('click', () => void installPatch());
+    $('#tcUpdateBackupsList', canvas).addEventListener('click', e => {
+      const btn = e.target.closest('[data-patch-rollback]');
+      if (btn) void rollbackPatch(btn.dataset.patchRollback);
+    });
 
     $$('[data-add]', canvas).forEach(b => b.addEventListener('click', () => {
       const r = stage.getBoundingClientRect();
@@ -3872,6 +4545,16 @@
     world.addEventListener('input', onInput);
     world.addEventListener('change', onChange);
     world.addEventListener('click', onClick);
+    world.addEventListener('click', e => {
+      const video = e.target.closest('video[data-cont-video]');
+      if (!video) return;
+      const nodeEl = video.closest('.tc-node');
+      const n = nodeEl ? getNode(nodeEl.dataset.nodeId) : null;
+      if (n && n.data.pickingFrame) {
+        e.preventDefault();
+        void captureFrameFromContinuation(n, 'custom');
+      }
+    });
     world.addEventListener('keydown', e => {
       if (handlePromptMentionKeydown(e)) e.stopPropagation();
     });
@@ -3893,24 +4576,19 @@
 
   function openCanvas() {
     if (!canvas) buildDom();
-    const activeTask = document.querySelector('.task-tab.active:not(#tab-canvas)')?.id;
-    if (activeTask) window.__telaLastTask = activeTask.replace('tab-', '');
     loadState();
     $('#tcProject').value = state.project;
     canvas.classList.add('open');
     applyView();
     renderAll();
     requestAnimationFrame(() => { applyView(); fitView(); });
-    document.getElementById('tab-canvas')?.classList.add('active');
-    $$('.task-tab').forEach(b => { if (b.id !== 'tab-canvas') b.classList.remove('active'); });
+    document.getElementById('btnOpenCanvas')?.classList.add('active');
+    void checkPatchUpdate({ silent: true });
   }
 
   function closeCanvas() {
     canvas?.classList.remove('open');
-    document.getElementById('tab-canvas')?.classList.remove('active');
-    const current = window.__telaLastTask || window.task || 'video';
-    if (typeof window.setTask === 'function') window.setTask(current);
-    else document.getElementById('tab-' + current)?.classList.add('active');
+    document.getElementById('btnOpenCanvas')?.classList.remove('active');
     saveState();
   }
 
