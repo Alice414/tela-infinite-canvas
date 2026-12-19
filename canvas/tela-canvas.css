@@ -677,6 +677,9 @@ input.tc-node-title:focus{border-color:#7c6cff;background:#0d111b;}
 .tc-cont-actions{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;}
 .tc-cont-actions .tc-mini{flex:1;min-width:84px;}
 .tc-cont-actions .tc-mini:disabled{opacity:.4;cursor:not-allowed;}
+.tc-cont-scrub{position:absolute;left:0;right:0;bottom:0;height:18px;display:flex;align-items:center;gap:6px;padding:0 8px;background:linear-gradient(transparent,rgba(0,0,0,.72));pointer-events:none;}
+.tc-cont-scrub-fill{position:absolute;left:0;bottom:0;height:3px;width:0;background:#f59e0b;}
+.tc-cont-scrub-time{position:relative;margin-left:auto;font-size:11px;color:#fde68a;font-variant-numeric:tabular-nums;}
 
 /* ===== v1.0.5 遮罩编辑器 ===== */
 .tc-mask-editor{position:fixed;inset:0;z-index:100010;display:flex;flex-direction:column;background:rgba(5,7,11,.92);backdrop-filter:blur(10px);}
