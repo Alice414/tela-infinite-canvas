@@ -4,7 +4,7 @@
 
   const LS_KEY = 'tela_libtv_canvas_v1';
   const PRESET_KEY = 'tela_libtv_prompt_presets_v1';
-  const PATCH_CURRENT_VERSION = '1.0.9';
+  const PATCH_CURRENT_VERSION = '1.0.10';
   const PATCH_REPO_OWNER = 'Alice414';
   const PATCH_REPO_NAME = 'tela-infinite-canvas';
   const PATCH_REPO_BRANCH = 'main';
@@ -1420,6 +1420,7 @@
           ${ready && srcUrl
             ? `<video ${picking ? '' : 'controls'} muted preload="metadata" draggable="false" src="${esc(srcUrl)}" data-cont-video="${n.id}"></video>`
             : `<div class="tc-cont-wait">${srcBusy ? '上游视频生成中…' : '等待视频任务完成中'}</div>`}
+          ${picking && ready ? `<div class="tc-cont-scrub"><div class="tc-cont-scrub-fill"></div><span class="tc-cont-scrub-time">0.00 / 0.00s</span></div>` : ''}
         </div>
         ${d.capturedFrame ? `<div class="tc-cont-frame">${mediaThumb(d.capturedFrame)}<span>已取静帧 · 从右侧圆点连线到视频节点即可引用</span></div>` : ''}
         <div class="tc-cont-actions">
@@ -4559,6 +4560,24 @@
     world.addEventListener('input', onInput);
     world.addEventListener('change', onChange);
     world.addEventListener('click', onClick);
+    world.addEventListener('mousemove', e => {
+      const video = e.target.closest('video[data-cont-video]');
+      if (!video) return;
+      const nodeEl = video.closest('.tc-node');
+      const n = nodeEl ? getNode(nodeEl.dataset.nodeId) : null;
+      if (!n || !n.data.pickingFrame) return;
+      const dur = video.duration || 0;
+      if (dur <= 0) return;
+      const rect = video.getBoundingClientRect();
+      const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+      const t = ratio * dur;
+      video.currentTime = t;
+      const stage = video.closest('.tc-cont-stage');
+      const fill = stage?.querySelector('.tc-cont-scrub-fill');
+      const timeEl = stage?.querySelector('.tc-cont-scrub-time');
+      if (fill) fill.style.width = (ratio * 100).toFixed(1) + '%';
+      if (timeEl) timeEl.textContent = t.toFixed(2) + ' / ' + dur.toFixed(2) + 's';
+    });
     world.addEventListener('click', e => {
       const video = e.target.closest('video[data-cont-video]');
       if (!video) return;
@@ -4566,12 +4585,6 @@
       const n = nodeEl ? getNode(nodeEl.dataset.nodeId) : null;
       if (n && n.data.pickingFrame) {
         e.preventDefault();
-        const dur = video.duration || 0;
-        if (dur > 0) {
-          const rect = video.getBoundingClientRect();
-          const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
-          video.currentTime = ratio * dur;
-        }
         void captureFrameFromContinuation(n, 'custom');
       }
     });
