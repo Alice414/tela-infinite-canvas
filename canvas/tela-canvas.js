@@ -4,7 +4,7 @@
 
   const LS_KEY = 'tela_libtv_canvas_v1';
   const PRESET_KEY = 'tela_libtv_prompt_presets_v1';
-  const PATCH_CURRENT_VERSION = '1.0.8';
+  const PATCH_CURRENT_VERSION = '1.0.9';
   const PATCH_REPO_OWNER = 'Alice414';
   const PATCH_REPO_NAME = 'tela-infinite-canvas';
   const PATCH_REPO_BRANCH = 'main';
@@ -3351,6 +3351,13 @@
     if (e.button !== 0 && e.button !== 1) return;
     if (e.target.closest('#tcPlayer')) return;
     if (e.target.closest('.tc-group-label')) return;
+
+    const pickingVid = e.target.closest('video[data-cont-video]');
+    if (pickingVid) {
+      const pel = pickingVid.closest('.tc-node');
+      const pn = pel ? getNode(pel.dataset.nodeId) : null;
+      if (pn && pn.data.pickingFrame) return;
+    }
 
     const groupEl = e.target.closest('.tc-group');
     if (groupEl && !e.target.closest('input,button,textarea,select,a')) {
