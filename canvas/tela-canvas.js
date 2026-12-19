@@ -470,7 +470,7 @@
       directRefs: []
     };
     if (type === 'continuation') return {
-      ...base, sourceId: '', capturedFrame: null, frameMode: '', selectTime: ''
+      ...base, sourceId: '', capturedFrame: null, frameNodeId: '', frameMode: '', selectTime: ''
     };
     if (type === 'audio') return { ...base, media: null };
     return { ...base, category: 'image', description: '', media: null };
@@ -694,13 +694,19 @@
     try {
       const blob = await captureVideoFrame(srcMedia, mode, time);
       const file = new File([blob], `frame_${Date.now()}.png`, { type: 'image/png' });
-      const frameNode = addNode('asset', n.x + n.width + 60, n.y, { category: 'image', title: '静帧参考' });
+      let frameNode = n.data.frameNodeId ? getNode(n.data.frameNodeId) : null;
+      if (!frameNode) {
+        frameNode = addNode('asset', n.x + n.width + 60, n.y, { category: 'image', title: '静帧参考' });
+      }
       const frameMedia = await uploadFile(file, frameNode, 'media');
       n.data.capturedFrame = frameMedia;
+      n.data.frameNodeId = frameNode.id;
       n.data.frameMode = mode;
       n.data.selectTime = String(time);
       n.data.pickingFrame = false;
-      addEdge(n.id, frameNode.id, 'refs');
+      if (!state.edges.some(e => e.from === n.id && e.to === frameNode.id && e.toPort === 'refs')) {
+        addEdge(n.id, frameNode.id, 'refs');
+      }
       replaceNode(n.id);
       toast('已提取静帧并创建参考节点', 'success');
     } catch (err) {
@@ -1408,13 +1414,14 @@
       const srcBusy = src && (src.data.status === 'running' || src.data.status === 'queued');
       const ready = !!(src && srcMedia && src.data.status === 'done');
       const srcUrl = srcMedia ? (srcMedia.url || (srcMedia.path ? '/outputs/' + String(srcMedia.path).replace(/^.*outputs[\\/]/i, '') : '')) : '';
+      const picking = !!d.pickingFrame;
       body = `
-        <div class="tc-cont-stage ${ready ? 'is-ready' : 'is-waiting'}">
+        <div class="tc-cont-stage ${ready ? 'is-ready' : 'is-waiting'} ${picking ? 'picking' : ''}">
           ${ready && srcUrl
-            ? `<video controls muted preload="metadata" draggable="false" src="${esc(srcUrl)}" data-cont-video="${n.id}"></video>`
+            ? `<video ${picking ? '' : 'controls'} muted preload="metadata" draggable="false" src="${esc(srcUrl)}" data-cont-video="${n.id}"></video>`
             : `<div class="tc-cont-wait">${srcBusy ? '上游视频生成中…' : '等待视频任务完成中'}</div>`}
-          ${d.capturedFrame ? `<div class="tc-cont-frame">${mediaThumb(d.capturedFrame)}<span>已取静帧</span></div>` : ''}
         </div>
+        ${d.capturedFrame ? `<div class="tc-cont-frame">${mediaThumb(d.capturedFrame)}<span>已取静帧 · 从右侧圆点连线到视频节点即可引用</span></div>` : ''}
         <div class="tc-cont-actions">
           <button type="button" class="tc-mini" data-act="capture-frame" data-mode="first" ${ready ? '' : 'disabled'}>取首帧</button>
           <button type="button" class="tc-mini" data-act="capture-frame" data-mode="last" ${ready ? '' : 'disabled'}>取尾帧</button>
@@ -4552,6 +4559,12 @@
       const n = nodeEl ? getNode(nodeEl.dataset.nodeId) : null;
       if (n && n.data.pickingFrame) {
         e.preventDefault();
+        const dur = video.duration || 0;
+        if (dur > 0) {
+          const rect = video.getBoundingClientRect();
+          const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+          video.currentTime = ratio * dur;
+        }
         void captureFrameFromContinuation(n, 'custom');
       }
     });
