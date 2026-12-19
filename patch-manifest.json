@@ -1,15 +1,15 @@
 {
-  "latest_version": "1.0.8",
+  "latest_version": "1.0.9",
   "compatible": {
     "tela_studio": ">=0.5.4 <0.6.0",
     "tela_engine": ">=0.5.20",
     "canvas_schema": 1,
     "tested_versions": ["0.5.4", "0.5.5"]
   },
-  "release_url": "https://github.com/Alice414/tela-infinite-canvas/releases/tag/v1.0.8",
-  "release_notes": "画布补丁 v1.0.8：修复视频续写节点实测暴露的三个问题。①取首帧/尾帧后，静帧缩略图不再挤占舞台视频，改为舞台下方独立成行展示；②修复自定义选帧点击无响应：进入选帧态后禁用播放器原生控件，按鼠标点击位置定位到对应画面再取帧，取帧后自动退出选帧态；③修复取帧生成的静帧参考节点无法被下游视频生成节点引用的问题：静帧以规范图片素材节点挂载，可从右侧圆点连线到视频节点作为参考图；重复取帧复用同一静帧节点，不再残留多个参考节点。",
-  "asset_url": "https://github.com/Alice414/tela-infinite-canvas/releases/download/v1.0.8/canvas-patch-v1.0.8.zip",
-  "expected_sha256": "E951600503C03DB71A72B1B40162B9E75C71B2D7C22FC5BA882EE1FF738D3EE2",
+  "release_url": "https://github.com/Alice414/tela-infinite-canvas/releases/tag/v1.0.9",
+  "release_notes": "画布补丁 v1.0.9：修复自定义选帧点击被节点拖拽逻辑拦截、点击视频无反应的问题——选帧态下点击舞台视频不再触发节点拖拽，可按点击位置正常定位并截取对应静帧。同时保留 v1.0.8 修复：静帧缩略图独立成行不挤压舞台；静帧以规范图片素材节点挂载、可连线到下游视频节点引用；重复取帧复用同一静帧节点。",
+  "asset_url": "https://github.com/Alice414/tela-infinite-canvas/releases/download/v1.0.9/canvas-patch-v1.0.9.zip",
+  "expected_sha256": "F2B6D3C5199923EC64487E5F9DD8B1083DFF10B22023E0A8A117638695D07117",
   "files": [
     "studio/static/canvas/tela-canvas.js",
     "studio/static/canvas/tela-canvas.css"
