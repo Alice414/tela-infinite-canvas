@@ -4,7 +4,7 @@
 
   const LS_KEY = 'tela_libtv_canvas_v1';
   const PRESET_KEY = 'tela_libtv_prompt_presets_v1';
-  const PATCH_CURRENT_VERSION = '1.0.10';
+  const PATCH_CURRENT_VERSION = '1.0.11';
   const PATCH_REPO_OWNER = 'Alice414';
   const PATCH_REPO_NAME = 'tela-infinite-canvas';
   const PATCH_REPO_BRANCH = 'main';
@@ -775,11 +775,17 @@
 
     const stamp = (x, y) => {
       const r = state.size / 2;
-      const c = state.tool === 'eraser' ? '0,0,0' : '255,255,255';
       const inner = Math.max(0.05, 0.15 - state.feather / 160);
       const g = ctx.createRadialGradient(x, y, r * inner, x, y, r);
-      g.addColorStop(0, `rgba(${c},1)`);
-      g.addColorStop(1, `rgba(${c},0)`);
+      if (state.tool === 'eraser') {
+        ctx.globalCompositeOperation = 'destination-out';
+        g.addColorStop(0, 'rgba(0,0,0,1)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+      } else {
+        ctx.globalCompositeOperation = 'source-over';
+        g.addColorStop(0, 'rgba(255,255,255,.85)');
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+      }
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
     };
@@ -797,8 +803,22 @@
     };
 
     const loadMaskInto = (srcImg) => {
-      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-      if (srcImg) ctx.drawImage(srcImg, 0, 0, canvas.width, canvas.height);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (srcImg) {
+        const tmp = document.createElement('canvas');
+        tmp.width = canvas.width; tmp.height = canvas.height;
+        const tctx = tmp.getContext('2d');
+        tctx.drawImage(srcImg, 0, 0, tmp.width, tmp.height);
+        const imgData = tctx.getImageData(0, 0, tmp.width, tmp.height);
+        const d = imgData.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const lum = (d[i] + d[i + 1] + d[i + 2]) / 3;
+          d[i] = 255; d[i + 1] = 255; d[i + 2] = 255;
+          d[i + 3] = lum;
+        }
+        ctx.putImageData(imgData, 0, 0);
+      }
       state.stack = [];
       pushUndo();
     };
@@ -846,7 +866,13 @@
     });
     $('[data-mask-act="cancel"]', wrap).addEventListener('click', closeMaskEditor);
     $('[data-mask-act="save"]', wrap).addEventListener('click', () => {
-      canvas.toBlob(async blob => {
+      const out = document.createElement('canvas');
+      out.width = canvas.width; out.height = canvas.height;
+      const octx = out.getContext('2d');
+      octx.fillStyle = '#000';
+      octx.fillRect(0, 0, out.width, out.height);
+      octx.drawImage(canvas, 0, 0);
+      out.toBlob(async blob => {
         if (!blob) { toast('遮罩导出失败', 'error'); return; }
         const file = new File([blob], `mask_${Date.now()}.png`, { type: 'image/png' });
         try {
@@ -3940,7 +3966,6 @@
           }
           if (n.data.groupId && !state.groups.some(g => g.id === n.data.groupId)) n.data.groupId = '';
         });
-        $('#tcProject').value = state.project;
         renderAll();
         saveState();
         fitView();
@@ -4254,7 +4279,6 @@
         <div class="tc-logo"><span class="tc-mark">∞</span><span>Tela 无限画布</span></div>
         <span class="tc-beta-banner" title="实验性测试功能">实验性测试功能 (Beta) · 数据仅存本地，生产任务请以主工作台为准</span>
         <span class="tc-credit" title="版权署名">Tela无限画布由抖音@筑梦空间 开发，禁止商用或倒卖！</span>
-        <input id="tcProject" class="tc-project" value="未命名画布" />
         <div class="tc-top-actions">
           <button class="tc-btn" id="tcFit">适应画布</button>
           <button class="tc-btn" id="tcExport">导出</button>
@@ -4475,7 +4499,6 @@
       state.nodes = []; state.edges = []; state.groups = []; state.selectedId = null; state.selectedIds = []; state.selectedEdgeId = null;
       renderAll(); saveState();
     });
-    $('#tcProject', canvas).addEventListener('input', e => { state.project = e.target.value; saveState(); });
     $('#tcUpdateCheck', canvas).addEventListener('click', openPatchUpdateModal);
     $('#tcUpdateClose', canvas).addEventListener('click', closePatchUpdateModal);
     $('#tcUpdateRefresh', canvas).addEventListener('click', () => checkPatchUpdate({ silent: false }));
@@ -4610,7 +4633,6 @@
   function openCanvas() {
     if (!canvas) buildDom();
     loadState();
-    $('#tcProject').value = state.project;
     canvas.classList.add('open');
     applyView();
     renderAll();
