@@ -4,7 +4,7 @@
 
   const LS_KEY = 'tela_libtv_canvas_v1';
   const PRESET_KEY = 'tela_libtv_prompt_presets_v1';
-  const PATCH_CURRENT_VERSION = '1.0.5';
+  const PATCH_CURRENT_VERSION = '1.0.6';
   const PATCH_REPO_OWNER = 'Alice414';
   const PATCH_REPO_NAME = 'tela-infinite-canvas';
   const PATCH_REPO_BRANCH = 'main';
@@ -4347,7 +4347,7 @@
       </div>
       <div class="tc-menu" id="tcMenu">
         <div class="tc-menu-title">添加节点</div>
-        ${Object.keys(TYPE_META).map(k => `<button class="tc-menu-item" data-menu-add="${k}"><span class="ic">${TYPE_META[k].icon}</span>${TYPE_META[k].label}</button>`).join('')}
+        ${Object.keys(TYPE_META).filter(k => k !== 'continuation').map(k => `<button class="tc-menu-item" data-menu-add="${k}"><span class="ic">${TYPE_META[k].icon}</span>${TYPE_META[k].label}</button>`).join('')}
       </div>
       <div class="tc-toast-wrap" id="tcToasts"></div>
       <div class="tc-player" id="tcPlayer" hidden>
