@@ -1,15 +1,15 @@
 {
-  "latest_version": "1.0.6",
+  "latest_version": "1.0.7",
   "compatible": {
     "tela_studio": ">=0.5.4 <0.6.0",
     "tela_engine": ">=0.5.20",
     "canvas_schema": 1,
     "tested_versions": ["0.5.4", "0.5.5"]
   },
-  "release_url": "https://github.com/Alice414/tela-infinite-canvas/releases/tag/v1.0.6",
-  "release_notes": "画布补丁 v1.0.6：①图片生成节点局部重绘新增可视化遮罩编辑器，保留上传原图/遮罩，新增「图片编辑」按钮，可在全屏画布上手绘涂鸦或橡皮擦除、笔刷大小与羽化程度可调、支持撤销/清空，保存后自动回填遮罩；②新增视频续写节点链路，视频节点右上角「续」按钮一键创建并连线续写节点，实时同步上游任务状态，上游未完成时舞台黑屏并提示「等待视频任务完成中」、取帧按钮熄灭，上游完成后舞台加载视频，支持取首帧、取尾帧、自定义点击选帧，取帧后自动生成静帧图片参考节点并连线，可继续接新视频节点无限续写；③「添加节点」菜单移除视频续写选项，续写节点仅通过视频节点头部「续」按钮创建。",
-  "asset_url": "https://github.com/Alice414/tela-infinite-canvas/releases/download/v1.0.6/canvas-patch-v1.0.6.zip",
-  "expected_sha256": "C18883F5FE69B72310C0EB6681F4F3D574E20A0FA0718B89EAEC8264EF02083D",
+  "release_url": "https://github.com/Alice414/tela-infinite-canvas/releases/tag/v1.0.7",
+  "release_notes": "画布补丁 v1.0.7：修复视频续写节点实测暴露的三个问题。①取首帧/尾帧后，静帧缩略图不再挤占舞台视频，改为舞台下方独立成行展示；②修复自定义选帧点击无响应：进入选帧态后禁用播放器原生控件，按鼠标点击位置定位到对应画面再取帧，取帧后自动退出选帧态；③修复取帧生成的静帧参考节点无法被下游视频生成节点引用的问题：静帧以规范图片素材节点挂载，可从右侧圆点连线到视频节点作为参考图；重复取帧复用同一静帧节点，不再残留多个参考节点。",
+  "asset_url": "https://github.com/Alice414/tela-infinite-canvas/releases/download/v1.0.7/canvas-patch-v1.0.7.zip",
+  "expected_sha256": "E26E61009DFB1C8485FB59BA5F14B0E58328FC7D5B30C3D84B30238F8739EE1C",
   "files": [
     "studio/static/canvas/tela-canvas.js",
     "studio/static/canvas/tela-canvas.css"
