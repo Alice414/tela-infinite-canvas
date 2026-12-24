@@ -1,15 +1,15 @@
 {
-  "latest_version": "1.0.11",
+  "latest_version": "1.0.12",
   "compatible": {
     "tela_studio": ">=0.5.4 <0.6.0",
     "tela_engine": ">=0.5.20",
     "canvas_schema": 1,
-    "tested_versions": ["0.5.4", "0.5.5", "0.5.6"]
+    "tested_versions": ["0.5.4", "0.5.5", "0.5.6", "0.5.8"]
   },
-  "release_url": "https://github.com/Alice414/tela-infinite-canvas/releases/tag/v1.0.11",
-  "release_notes": "画布补丁 v1.0.11：修复遮罩编辑器打开原图时黑屏——遮罩层改为透明底，原图作为底图正常显示；笔刷白色半透明叠加，橡皮改为擦除透明；保存导出时合成黑底标准遮罩 PNG。同时移除画布顶部「未命名画布」标题输入框。",
-  "asset_url": "https://github.com/Alice414/tela-infinite-canvas/releases/download/v1.0.11/canvas-patch-v1.0.11.zip",
-  "expected_sha256": "26B169FFB0305BB6261BEC273EE6341D66390DCE2095E5D7E924E7079F9EF31A",
+  "release_url": "https://github.com/Alice414/tela-infinite-canvas/releases/tag/v1.0.12",
+  "release_notes": "画布补丁 v1.0.12：新增自由画布/配置中心双模式、配置 JSON 导入、缺失模型与 LoRA 红字检测并可直达模型管家；防呆开启时仅开放比例、MP、时长、数量、种子和种子模式等基础参数；修复缩放百分比、Ctrl+Z 撤销、配置中心取消后的高亮残留、预设 LoRA/双采第二段映射和批量建图速度；局部重绘支持多图列表选择、蒙版本地另存并回填；多选节点可对齐并建组，修复节点标题和分组命名。",
+  "asset_url": "https://github.com/Alice414/tela-infinite-canvas/releases/download/v1.0.12/canvas-patch-v1.0.12.zip",
+  "expected_sha256": "2BC5C40B13165D9FBD10F581D9D572D9E751E623F55AF50C46D2B1976FFCF5E3",
   "files": [
     "studio/static/canvas/tela-canvas.js",
     "studio/static/canvas/tela-canvas.css"
